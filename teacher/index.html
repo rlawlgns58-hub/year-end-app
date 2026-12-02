@@ -20,14 +20,19 @@
   a.btn{display:inline-block;background:#C4642F;color:#fff;text-decoration:none;font-weight:700;
     padding:14px 26px;border-radius:12px;font-size:17px}
   .small{font-size:13px;color:#8A938F;margin-top:18px}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  button.btn{border:0;cursor:pointer;font:inherit;font-weight:700}
+  a.btn.ghost{background:#fff;color:#C4642F;border:2px solid #C4642F}
+  .guide{margin-top:16px;font-size:14px;color:#5E6B66;max-width:340px;line-height:1.5}
 </style>
 </head>
 <body>
 <main>
   <img src="icon-192.png" alt="">
   <h1>학년말 프로젝트 (교사용)</h1>
-  <p id="msg">앱을 여는 중…</p>
-  <a class="btn" id="go" href="https://script.google.com/a/macros/jongchon.hs.kr/s/AKfycbysm31C29dkWBKiksBZ1TiVm_pI__XtIU7ynk3orycg71T1iSp2qociWgFXkA6JuAs/exec?admin">앱 열기</a>
+  <p id="msg">&nbsp;</p>
+  <div class="btns"><button class="btn" id="install" hidden>⬇ 앱 설치</button><a class="btn ghost" id="go" href="https://script.google.com/a/macros/jongchon.hs.kr/s/AKfycbysm31C29dkWBKiksBZ1TiVm_pI__XtIU7ynk3orycg71T1iSp2qociWgFXkA6JuAs/exec?admin">앱 열기</a></div>
+  <div class="guide" id="guide" hidden>설치 버튼이 안 보이면 크롬 메뉴(⋮)에서 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요.</div>
   <div class="small">학교 구글 계정(@jongchon.hs.kr)으로 로그인되어 있어야 열립니다.</div>
 </main>
 <script>
@@ -35,11 +40,34 @@
   var APP_URL = "https://script.google.com/a/macros/jongchon.hs.kr/s/AKfycbysm31C29dkWBKiksBZ1TiVm_pI__XtIU7ynk3orycg71T1iSp2qociWgFXkA6JuAs/exec?admin";
   document.getElementById('go').href = APP_URL;
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function(){}); }
-  // 처음 열 때만 자동 이동 (뒤로 가기로 돌아오면 버튼만 보여 줌)
-  var went = false;
-  try { went = sessionStorage.getItem('went') === '1'; sessionStorage.setItem('went', '1'); } catch (e) {}
-  if (!went) { setTimeout(function(){ location.href = APP_URL; }, 300); }
-  else { document.getElementById('msg').textContent = '아래 버튼을 눌러 앱을 여세요.'; }
+  // 설치된 앱으로 열었을 때만 자동으로 이동합니다.
+  // (브라우저 탭에서 열면 설치할 수 있도록 이 화면에 머뭅니다)
+  var standalone = window.matchMedia('(display-mode: standalone)').matches ||
+                   window.matchMedia('(display-mode: fullscreen)').matches ||
+                   window.navigator.standalone === true;
+  var msg = document.getElementById('msg');
+  if (standalone) {
+    var went = false;
+    try { went = sessionStorage.getItem('went') === '1'; sessionStorage.setItem('went', '1'); } catch (e) {}
+    if (!went) { msg.textContent = '앱을 여는 중…'; setTimeout(function(){ location.href = APP_URL; }, 300); }
+    else { msg.textContent = '아래 버튼을 눌러 앱을 여세요.'; }
+  } else {
+    msg.textContent = '처음 한 번 [앱 설치]를 누르면 홈 화면에 아이콘이 생겨요.';
+    document.getElementById('guide').hidden = false;
+  }
+  // 크롬의 설치 창 띄우기
+  var deferred = null, btn = document.getElementById('install');
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e; btn.hidden = false; document.getElementById('guide').hidden = true;
+  });
+  btn.addEventListener('click', function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.then(function () { deferred = null; btn.hidden = true; });
+  });
+  window.addEventListener('appinstalled', function () {
+    btn.hidden = true; msg.textContent = '설치됐어요! 홈 화면(바탕화면)의 아이콘으로 여세요.';
+  });
 </script>
 </body>
 </html>
